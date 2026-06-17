@@ -1,0 +1,179 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentProvider {
+  CASH
+  PROMPTPAY
+  STRIPE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  password  String
+  name      String?
+  picture   String?
+  role      Role      @default(USER)
+  enabled   Boolean   @default(true)
+  addresses Address[]
+  orders    Order[]
+  cart      Cart?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Category {
+  id        Int       @id @default(autoincrement())
+  name      String    @unique
+  products  Product[]
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Product {
+  id          Int              @id @default(autoincrement())
+  title       String
+  slug        String           @unique
+  description String
+  price       Float
+  quantity    Int
+  sold        Int              @default(0)
+  isPublished Boolean          @default(true)
+  isDeleted   Boolean          @default(false)
+  categoryId  Int?
+  category    Category?        @relation(fields: [categoryId], references: [id])
+  variants    ProductVariant[]
+  images      Image[]
+  cartItems   ProductOnCart[]
+  orderItems  ProductOnOrder[]
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model ProductVariant {
+  id              Int              @id @default(autoincrement())
+  name            String
+  price           Float
+  quantity        Int
+  productId       Int
+  product         Product          @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  productOnCarts  ProductOnCart[]
+  productOnOrders ProductOnOrder[]
+}
+
+model Image {
+  id         Int      @id @default(autoincrement())
+  asset_id   String
+  public_id  String
+  url        String
+  secure_url String
+  productId  Int
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Cart {
+  id        Int             @id @default(autoincrement())
+  userId    Int             @unique
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products  ProductOnCart[]
+  cartTotal Float           @default(0)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+}
+
+model ProductOnCart {
+  id        Int             @id @default(autoincrement())
+  cartId    Int
+  cart      Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId Int
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  variantId Int?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id])
+  count     Int
+  price     Float
+  createdAt DateTime        @default(now())
+
+  @@unique([cartId, productId, variantId])
+}
+
+model Order {
+  id          Int              @id @default(autoincrement())
+  userId      Int
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products    ProductOnOrder[]
+  cartTotal   Float
+  orderStatus OrderStatus      @default(PENDING)
+  payment     Payment?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+}
+
+model ProductOnOrder {
+  id           Int             @id @default(autoincrement())
+  orderId      Int
+  order        Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId    Int
+  product      Product         @relation(fields: [productId], references: [id])
+  variantId    Int?
+  variant      ProductVariant? @relation(fields: [variantId], references: [id])
+  productTitle String
+  variantName  String?
+  count        Int
+  price        Float
+}
+
+model Address {
+  id          Int      @id @default(autoincrement())
+  fullName    String
+  phone       String
+  addressLine String
+  district    String
+  province    String
+  postalCode  String
+  isDefault   Boolean  @default(false)
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Payment {
+  id            Int             @id @default(autoincrement())
+  orderId       Int             @unique
+  order         Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider      PaymentProvider
+  paymentStatus PaymentStatus   @default(PENDING)
+  transactionId String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
